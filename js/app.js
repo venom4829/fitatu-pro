@@ -1,14 +1,20 @@
-﻿import { DAYS, SLOTS, VERIFIED_DB } from "./constants.js";
+﻿import { DAYS, SLOTS } from "./constants.js";
 import { loadState, saveState, getWeighReminderStatus, triggerBrowserWeighNotification } from "./storage.js";
 import { computeTrendAndTdee } from "./tdee.js";
+import { analyzeAndVerifyFoodPhoto, getGeminiKey, setGeminiKey } from "./vision.js";
 
 let state = loadState();
 
+function calcMealKcal(meal) {
+  return (meal.ingredients || []).reduce(
+    (s, i) => s + Math.round((Number(i.kcal100) || 0) * ((Number(i.grams) || 0) / 100)),
+    0
+  );
+}
+
 function calcDayKcal(day) {
   let kcal = 0;
-  SLOTS.forEach(s => (state.days[day][s] || []).forEach(m => (m.ingredients || []).forEach(i => {
-    kcal += Math.round((Number(i.kcal100) || 0) * ((Number(i.grams) || 0) / 100));
-  })));
+  SLOTS.forEach((s) => (state.days[day][s] || []).forEach((m) => { kcal += calcMealKcal(m); }));
   return kcal;
 }
 
@@ -27,10 +33,10 @@ function renderDiary() {
   const t = computeTrendAndTdee(state).targets;
   const daysBar = document.getElementById("daysBar");
   daysBar.innerHTML = "";
-  DAYS.forEach(d => {
+  DAYS.forEach((d) => {
     const b = document.createElement("button");
     b.className = "day-btn" + (d === state.activeDay ? " active" : "");
-    b.textContent = `${d.slice(0,3)} (${calcDayKcal(d)})`;
+    b.textContent = `${d.slice(0, 3)} (${calcDayKcal(d)})`;
     b.onclick = () => { state.activeDay = d; saveState(state); renderAll(); };
     daysBar.appendChild(b);
   });
@@ -39,16 +45,51 @@ function renderDiary() {
   document.getElementById("targetsReadout").textContent = `B: ${t.protein}g · T: ${t.fat}g · W: ${t.carbs}g (TDEE: ${t.tdee} kcal)`;
 
   const container = document.getElementById("mealsContainer");
-  container.innerHTML = SLOTS.map(slot => {
+  container.innerHTML = SLOTS.map((slot) => {
     const meals = state.days[state.activeDay][slot] || [];
-    return `<div class="card"><div class="row" style="justify-content:space-between;"><strong>${slot}</strong><button class="primary" data-add-slot="${slot}">+ Kurczak 150g</button></div><div style="margin-top:8px;color:#6b7280;font-size:0.9rem;">Wpisy: ${meals.length}</div></div>`;
+    const slotKcal = meals.reduce((sum, m) => sum + calcMealKcal(m), 0);
+    const itemsHtml = meals
+      .map((m) => `<div class="meal-entry"><strong>${m.title}</strong> — ${calcMealKcal(m)} kcal</div>`)
+      .join("");
+
+    return `
+      <div class="card">
+        <div class="row" style="justify-content:space-between;">
+          <div><strong>${slot}</strong> <span style="color:#6b7280;">(${slotKcal} kcal)</span></div>
+          <label class="btn-gallery">
+            Zdjęcie z galerii
+            <input type="file" accept="image/*" data-gallery-slot="${slot}" hidden />
+          </label>
+        </div>
+        ${itemsHtml}
+      </div>
+    `;
   }).join("");
 
-  container.querySelectorAll("[data-add-slot]").forEach(btn => {
-    btn.onclick = () => {
-      const chicken = VERIFIED_DB[1];
-      state.days[state.activeDay][btn.dataset.addSlot].push({ id: Date.now(), title: chicken.name, ingredients: [{ ...chicken, grams: 150 }] });
-      saveState(state); renderAll();
+  container.querySelectorAll("[data-gallery-slot]").forEach((input) => {
+    input.onchange = async () => {
+      const file = input.files?.[0];
+      if (!file) return;
+      const slot = input.dataset.gallerySlot;
+      try {
+        const result = await analyzeAndVerifyFoodPhoto(file, getGeminiKey());
+        state.days[state.activeDay][slot].push({
+          id: Date.now(),
+          title: result.title,
+          confidence: result.confidence,
+          auditNotes: result.auditNotes,
+          ingredients: result.ingredients,
+        });
+        saveState(state);
+        renderAll();
+        if (result.auditNotes.length) {
+          alert(`Zweryfikowano (${result.totalKcal} kcal). Uwagi AI:\n- ${result.auditNotes.join("\n- ")}`);
+        }
+      } catch (err) {
+        alert(err.message);
+      } finally {
+        input.value = "";
+      }
     };
   });
 }
@@ -74,7 +115,7 @@ function renderProfileTab() {
 
 function renderAll() { renderReminder(); renderDiary(); renderProfileTab(); }
 
-document.querySelectorAll("nav button[data-tab]").forEach(btn => {
+document.querySelectorAll("nav button[data-tab]").forEach((btn) => {
   btn.onclick = () => {
     const target = btn.dataset.tab;
     document.getElementById("tab-diary").classList.toggle("hidden", target !== "diary");
@@ -107,6 +148,13 @@ document.getElementById("enableNotifBtn").onclick = async () => {
   saveState(state);
   alert(perm === "granted" ? "Powiadomienia co 14 dni włączone." : "Brak zgody na powiadomienia.");
 };
+
+const keyInput = document.getElementById("geminiKeyInput");
+if (keyInput) keyInput.value = getGeminiKey();
+document.getElementById("saveGeminiKeyBtn")?.addEventListener("click", () => {
+  setGeminiKey(keyInput.value);
+  alert("Zapisano klucz Gemini API lokalnie.");
+});
 
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
