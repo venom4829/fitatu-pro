@@ -1,7 +1,7 @@
 ﻿import { DAYS, SLOTS } from "./constants.js";
 import { loadState, saveState, getWeighReminderStatus, triggerBrowserWeighNotification } from "./storage.js";
 import { computeTrendAndTdee } from "./tdee.js";
-import { analyzeAndVerifyFoodPhoto, getGeminiKey, setGeminiKey } from "./vision.js";
+import { analyzeAndVerifyFoodPhoto, getGeminiKey, setGeminiKey } from "./vision.js?v=6";
 
 let state = loadState();
 
@@ -179,3 +179,4 @@ if ("serviceWorker" in navigator) {
 }
 
 renderAll();
+
