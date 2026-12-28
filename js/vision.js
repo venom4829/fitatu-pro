@@ -1,7 +1,8 @@
 ﻿export const GEMINI_KEY_STORAGE = "fitatu_pro_gemini_key_v1";
 export const GEMINI_DOUBLE_PASS_STORAGE = "fitatu_pro_gemini_double_pass_v1";
 
-const MODELS = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"];
+const MODELS = ["gemini-2.5-flash", "gemini-2.0-flash"];
+const API_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
 
 export function getGeminiKey() {
   return (localStorage.getItem(GEMINI_KEY_STORAGE) || "").trim();
@@ -48,32 +49,45 @@ function parseJsonStrict(rawText) {
   return JSON.parse(cleaned);
 }
 
-function formatHttpError(status, bodyText) {
+function formatHttpError(status, bodyText, model) {
+  const trimmed = String(bodyText || "").trim();
+  if (trimmed.startsWith("<")) {
+    return `Błąd API (${status}) na modelu ${model}: serwer zwrócił stronę HTML zamiast JSON (sprawdź adres/proxy lub blokadę sieci).`;
+  }
   let detail = "";
   try {
-    const parsed = JSON.parse(bodyText);
+    const parsed = JSON.parse(trimmed);
     detail = parsed?.error?.message || "";
   } catch {
-    detail = bodyText.slice(0, 180);
+    detail = trimmed.slice(0, 180);
   }
 
+  if (status === 405) {
+    return `Błąd 405 (Method Not Allowed) dla ${model}. Żądanie POST nie dotarło do API Gemini.${detail ? ` (${detail})` : ""}`;
+  }
   if (status === 429) {
-    return `Limit zapytań/tokenów Gemini (429). Odczekaj chwilę albo sprawdź limit/rozliczenia w Google AI Studio.${detail ? ` (${detail})` : ""}`;
+    return `Limit zapytań/tokenów Gemini (429). Odczekaj chwilę albo sprawdź limit w Google AI Studio.${detail ? ` (${detail})` : ""}`;
   }
-  if (status === 403) {
-    return `Brak dostępu lub zły klucz API (403). Sprawdź klucz w AI Studio.${detail ? ` (${detail})` : ""}`;
+  if (status === 403 || status === 401) {
+    return `Brak dostępu lub zły klucz API (${status}). Sprawdź klucz w AI Studio.${detail ? ` (${detail})` : ""}`;
   }
-  if (status === 400) {
-    return `Nieprawidłowe żądanie do API (400).${detail ? ` (${detail})` : ""}`;
-  }
-  return `Błąd API (${status}).${detail ? ` ${detail}` : ""}`;
+  return `Błąd API (${status}) na ${model}.${detail ? ` ${detail}` : ""}`;
 }
 
 async function callGeminiWithFallback(apiKey, parts, temperature = 0.2) {
+  const cleanKey = String(apiKey || "").trim();
+  if (!cleanKey) {
+    throw new Error("Brak klucza Gemini API. Wpisz go w zakładce Waga, Profil & TDEE.");
+  }
+
   let lastError = null;
 
   for (const model of MODELS) {
-    const url = `[https://generativelanguage.googleapis.com/v1beta/models/$](https://generativelanguage.googleapis.com/v1beta/models/$){model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const url = `${API_BASE}/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(cleanKey)}`;
+    if (!url.startsWith(`${API_BASE}/`)) {
+      throw new Error("Nieprawidłowy adres endpointu API.");
+    }
+
     const res = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -91,9 +105,9 @@ async function callGeminiWithFallback(apiKey, parts, temperature = 0.2) {
     }
 
     const bodyText = await res.text().catch(() => "");
-    lastError = new Error(formatHttpError(res.status, bodyText));
+    console.error("Gemini error:", model, res.status, url, bodyText.slice(0, 300));
+    lastError = new Error(formatHttpError(res.status, bodyText, model));
 
-    // Przy 404/429 próbujemy kolejnego modelu; przy 401/403 przerywamy
     if (res.status === 401 || res.status === 403) break;
   }
 
@@ -138,10 +152,6 @@ function auditMath(ingredients) {
 }
 
 export async function analyzeAndVerifyFoodPhoto(file, apiKey) {
-  if (!apiKey) {
-    throw new Error("Brak klucza Gemini API. Wpisz go w zakładce Waga, Profil & TDEE.");
-  }
-
   const { base64, mimeType } = await fileToCompressedJpegBase64(file);
   const imagePart = { inlineData: { mimeType, data: base64 } };
 

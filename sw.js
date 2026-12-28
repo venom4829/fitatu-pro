@@ -1,4 +1,4 @@
-﻿const CACHE_NAME = "fitatu-pro-v5";
+﻿const CACHE_NAME = "fitatu-pro-v6";
 const ASSETS = [
   "./",
   "./index.html",
@@ -35,5 +35,6 @@ self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   event.waitUntil(clients.openWindow("./"));
 });
+
 
 
