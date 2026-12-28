@@ -28,3 +28,24 @@ button.primary { background:var(--green); color:#fff; border-color:var(--green);
 .btn-gallery:hover { filter: brightness(0.95); }
 .meal-entry { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); font-size: 0.9rem; }
 .hidden { display:none; }
+
+.btn-delete {
+  background: #fef2f2;
+  color: #dc2626;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  padding: 5px 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.btn-delete:hover { background: #fee2e2; }
+.meal-entry {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  font-size: 0.9rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}

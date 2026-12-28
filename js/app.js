@@ -49,7 +49,12 @@ function renderDiary() {
     const meals = state.days[state.activeDay][slot] || [];
     const slotKcal = meals.reduce((sum, m) => sum + calcMealKcal(m), 0);
     const itemsHtml = meals
-      .map((m) => `<div class="meal-entry"><strong>${m.title}</strong> — ${calcMealKcal(m)} kcal</div>`)
+      .map((m, idx) => `
+        <div class="meal-entry">
+          <span><strong>${m.title}</strong> — ${calcMealKcal(m)} kcal</span>
+          <button class="btn-delete" data-del-slot="${slot}" data-del-idx="${idx}">Usuń</button>
+        </div>
+      `)
       .join("");
 
     return `
@@ -65,6 +70,19 @@ function renderDiary() {
       </div>
     `;
   }).join("");
+
+  container.querySelectorAll("[data-del-slot]").forEach((btn) => {
+    btn.onclick = () => {
+      const slot = btn.dataset.delSlot;
+      const idx = Number(btn.dataset.delIdx);
+      const meal = state.days[state.activeDay][slot]?.[idx];
+      if (!meal) return;
+      if (!confirm(`Usunąć posiłek "${meal.title}"?`)) return;
+      state.days[state.activeDay][slot].splice(idx, 1);
+      saveState(state);
+      renderAll();
+    };
+  });
 
   container.querySelectorAll("[data-gallery-slot]").forEach((input) => {
     input.onchange = async () => {
