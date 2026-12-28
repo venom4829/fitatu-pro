@@ -1,0 +1,25 @@
+@'
+:root {
+  --bg:#f3f5f8; --surface:#fff; --surface-2:#f8fafc; --text:#111827; --muted:#6b7280;
+  --border:#e5e7eb; --green:#16a34a; --green-soft:#dcfce7; --protein:#2563eb;
+  --fat:#d97706; --carbs:#0d9488; --warn:#b45309; --warn-soft:#fef3c7; --danger:#dc2626;
+}
+* { box-sizing:border-box; font-family:system-ui,-apple-system,sans-serif; }
+body { margin:0; background:var(--bg); color:var(--text); padding-bottom:56px; }
+.topbar { position:sticky; top:0; z-index:20; background:var(--surface); border-bottom:1px solid var(--border); padding:12px 16px; }
+.topbar-inner, .wrap { max-width:980px; margin:0 auto; }
+.topbar-inner { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
+.wrap { padding:14px; }
+.card { background:var(--surface); border:1px solid var(--border); border-radius:18px; padding:16px; margin-bottom:12px; }
+.banner-warn { background:var(--warn-soft); border:1px solid #fcd34d; color:#78350f; border-radius:14px; padding:12px 14px; margin-bottom:12px; display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
+.days { display:grid; grid-template-columns:repeat(7,1fr); gap:6px; background:var(--surface); padding:8px; border-radius:16px; border:1px solid var(--border); margin-bottom:12px; }
+.day-btn { border:none; background:transparent; border-radius:12px; padding:8px 4px; cursor:pointer; font-weight:700; color:var(--muted); }
+.day-btn.active { background:var(--green); color:#fff; }
+.grid-2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:10px; }
+.pill { background:var(--surface-2); border:1px solid var(--border); border-radius:12px; padding:10px; }
+.row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+input, select, button { border-radius:10px; border:1px solid var(--border); padding:8px 10px; background:var(--surface-2); color:var(--text); }
+button { cursor:pointer; font-weight:700; }
+button.primary { background:var(--green); color:#fff; border-color:var(--green); }
+.hidden { display:none; }
+'@ | Set-Content -Encoding UTF8 styles.css
